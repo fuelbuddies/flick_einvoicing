@@ -1,6 +1,20 @@
 // E-invoicing on Sales, POS and Purchase Invoices. Loaded per doctype, registered once.
 frappe.provide("flick_einvoicing");
 
+// What the public Peppol Directory (live network) says about an ID Flick found unregistered.
+flick_einvoicing.directory_line =
+	flick_einvoicing.directory_line ||
+	((r) => {
+		const d = r && r.directory;
+		if (!d) return "";
+		const where = r.pre_production ? __("Pre-production checks Peppol's test network.") + " " : "";
+		if (d.is_registered) {
+			const name = d.participant_name ? ` ${__("as")} <b>${frappe.utils.escape_html(d.participant_name)}</b>` : "";
+			return `<br><small>${where}${__("The public Peppol Directory lists it on the live network{0}.", [name])}</small>`;
+		}
+		return `<br><small>${where}${__("The public Peppol Directory does not list it either (not every participant is listed there).")}</small>`;
+	});
+
 if (!flick_einvoicing.invoice_form_registered) {
 	flick_einvoicing.invoice_form_registered = true;
 
@@ -24,6 +38,7 @@ if (!flick_einvoicing.invoice_form_registered) {
 			text = `<span class="text-success">${__("Buyer Peppol ID {0} is registered on Peppol{1}.", [id, name])}</span>`;
 		} else if (p.is_registered === false) {
 			text = `<span class="text-warning">${__("Buyer Peppol ID {0} is not registered on Peppol. Check it with the customer before submitting.", [id])}</span>`;
+			text += flick_einvoicing.directory_line(p);
 		} else {
 			text = `<span class="text-muted">${__("Could not look up buyer Peppol ID {0} on the network.", [id])}</span>`;
 		}

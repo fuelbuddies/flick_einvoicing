@@ -7,3 +7,4 @@
 flick_einvoicing.patches.rename_workspace_to_flick
 flick_einvoicing.patches.map_legal_name_question
 flick_einvoicing.patches.remove_party_status_report
+flick_einvoicing.patches.enable_public_peppol_directory

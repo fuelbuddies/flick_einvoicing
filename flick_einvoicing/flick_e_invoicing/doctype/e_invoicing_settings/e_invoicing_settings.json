@@ -70,6 +70,10 @@
   "tax_rep_vat_number",
   "column_break_tax_rep",
   "tax_rep_address",
+  "peppol_lookup_section",
+  "check_public_directory",
+  "column_break_peppol_lookup",
+  "peppol_directory_url",
   "events_section",
   "status_updates",
   "ack_events",
@@ -484,6 +488,31 @@
    "options": "Address"
   },
   {
+   "fieldname": "peppol_lookup_section",
+   "fieldtype": "Section Break",
+   "label": "Peppol Lookup",
+   "collapsible": 1
+  },
+  {
+   "default": "1",
+   "fieldname": "check_public_directory",
+   "fieldtype": "Check",
+   "label": "Check Public Peppol Directory",
+   "description": "When Flick finds a buyer's Peppol ID unregistered, also ask the public Peppol Directory (live network). Pre-production lookups ask Peppol's test network, where real businesses are not listed."
+  },
+  {
+   "fieldname": "column_break_peppol_lookup",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "https://directory.peppol.eu/search/1.0/json",
+   "depends_on": "check_public_directory",
+   "fieldname": "peppol_directory_url",
+   "fieldtype": "Data",
+   "label": "Peppol Directory URL",
+   "description": "The directory's JSON search endpoint. Change it only if OpenPeppol moves it. Queried as ?participant=iso6523-actorid-upis::{Peppol ID}."
+  },
+  {
    "collapsible": 1,
    "fieldname": "events_section",
    "fieldtype": "Section Break",
@@ -586,7 +615,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-16 20:00:00.000000",
+ "modified": "2026-11-30 17:54:32.000000",
  "modified_by": "Administrator",
  "module": "Flick E-Invoicing",
  "name": "E Invoicing Settings",

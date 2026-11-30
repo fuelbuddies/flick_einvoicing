@@ -10,7 +10,7 @@ from frappe import _
 from frappe.utils import add_days, cint, cstr, flt, now_datetime, time_diff_in_seconds
 
 from flick_einvoicing import compat
-from flick_einvoicing.einvoice import code_lists, codes, inbound, reconcile, service, setup
+from flick_einvoicing.einvoice import code_lists, codes, inbound, peppol_directory, reconcile, service, setup
 from flick_einvoicing.einvoice import status as st
 from flick_einvoicing.einvoice.payload import invoice_problems_with_links
 from flick_einvoicing.einvoice.scope import settings_for, skip_reason
@@ -314,12 +314,15 @@ def _buyer_peppol(invoice, settings) -> dict | None:
 		response = None
 	if not response or not response.ok or not isinstance(response.data, dict):
 		return {"identifier": peppol_id, "is_registered": None, "pre_production": pre_production}
-	return {
+	result = {
 		"identifier": response.data.get("identifier") or peppol_id,
 		"is_registered": bool(response.data.get("is_registered")),
 		"participant_name": response.data.get("participant_name"),
 		"pre_production": pre_production,
 	}
+	if not result["is_registered"]:
+		result["directory"] = peppol_directory.lookup(peppol_id, settings)
+	return result
 
 
 @frappe.whitelist()
@@ -576,6 +579,8 @@ def check_peppol(doctype: str, name: str) -> dict:
 		frappe.throw(_("Flick answered {0}: {1}").format(response.status or "nothing", response.message))
 	result = response.data if isinstance(response.data, dict) else {}
 	result["pre_production"] = settings.environment != "Production"
+	if not result.get("is_registered"):
+		result["directory"] = peppol_directory.lookup(peppol_id, settings)
 	return result
 
 
