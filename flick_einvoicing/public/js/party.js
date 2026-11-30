@@ -1,18 +1,41 @@
 // "Check Peppol" and the e-invoice readiness line on Customer and Supplier. Loaded per doctype, registered once.
 frappe.provide("flick_einvoicing");
 
-// What the public Peppol Directory (live network) says about an ID Flick found unregistered.
-flick_einvoicing.directory_line =
-	flick_einvoicing.directory_line ||
-	((r) => {
-		const d = r && r.directory;
-		if (!d) return "";
-		const where = r.pre_production ? __("Pre-production checks Peppol's test network.") + " " : "";
-		if (d.is_registered) {
-			const name = d.participant_name ? ` ${__("as")} <b>${frappe.utils.escape_html(d.participant_name)}</b>` : "";
-			return `<br><small>${where}${__("The public Peppol Directory lists it on the live network{0}.", [name])}</small>`;
+// A Peppol ID's lookup as a short table: Flick's answer for this environment's network,
+// and the public Peppol Directory's for the live network when Flick found nothing.
+flick_einvoicing.peppol_summary =
+	flick_einvoicing.peppol_summary ||
+	((r, fallback_id) => {
+		const esc = frappe.utils.escape_html;
+		const id = esc(r.identifier || fallback_id || "");
+		const as = (name) => (name ? ` ${__("as")} <b>${esc(name)}</b>` : "");
+		const yes = (t) => `<span class="text-success">&#10003; ${t}</span>`;
+		const no = (t) => `<span class="text-warning">&#10007; ${t}</span>`;
+		const rows = [];
+		const flick_net = r.pre_production ? __("Test network") : __("Live network");
+		const live = !r.is_registered && r.directory && r.directory.is_registered;
+		if (r.is_registered === true) rows.push([flick_net, yes(__("Registered") + as(r.participant_name))]);
+		else if (r.is_registered === false) rows.push([flick_net, no(__("Not registered"))]);
+		else rows.push([flick_net, `<span class="text-muted">${__("Could not look it up")}</span>`]);
+		if (r.directory && r.is_registered === false) {
+			const d = r.directory;
+			const label = r.pre_production ? __("Live network") : __("Peppol Directory");
+			rows.push([label, d.is_registered ? yes(__("Registered") + as(d.participant_name)) : `<span class="text-muted">${__("Not listed in the Peppol Directory")}</span>`]);
 		}
-		return `<br><small>${where}${__("The public Peppol Directory does not list it either (not every participant is listed there).")}</small>`;
+		const types = (r.supported_document_types || []).map((t) => esc(t.name || t.id || t)).join(", ");
+		if (types) rows.push([__("Receives"), types]);
+		let hint = "";
+		if (live && r.pre_production)
+			hint = __("The buyer is on Peppol. Pre-production only reaches test participants, so the test network not finding it is expected.");
+		else if (r.is_registered === false) hint = __("Check the Peppol ID with the customer before submitting.");
+		const table = rows
+			.map(([k, v]) => `<tr><td class="text-muted" style="padding:4px 16px 4px 0;white-space:nowrap">${k}</td><td style="padding:4px 0">${v}</td></tr>`)
+			.join("");
+		return {
+			html: `<div><b>${id}</b></div><table style="margin:6px 0 8px">${table}</table>${hint ? `<div class="text-muted small">${hint}</div>` : ""}`,
+			indicator: r.is_registered ? "green" : live ? "blue" : "orange",
+			warn: r.is_registered === false && !live,
+		};
 	});
 
 if (!flick_einvoicing.party_form_registered) {
@@ -64,14 +87,8 @@ if (!flick_einvoicing.party_form_registered) {
 							freeze: true,
 						})
 						.then(({ message: r }) => {
-							const types = (r.supported_document_types || []).map((t) => frappe.utils.escape_html(t.name || t.id || t)).join(", ");
-							let text = r.is_registered
-								? __("{0} is registered on Peppol{1}.", [frappe.utils.escape_html(r.identifier), r.participant_name ? ` as ${frappe.utils.escape_html(r.participant_name)}` : ""])
-								: __("{0} is not registered on Peppol.", [frappe.utils.escape_html(r.identifier || frm.doc.einvoice_peppol_id)]);
-							if (types) text += `<br>${__("Receives")}: ${types}`;
-							if (!r.is_registered) text += flick_einvoicing.directory_line(r);
-							const live = !r.is_registered && r.directory && r.directory.is_registered;
-							frappe.msgprint({ title: __("Peppol"), message: text, indicator: r.is_registered ? "green" : live ? "blue" : "orange" });
+							const { html, indicator } = flick_einvoicing.peppol_summary(r, frm.doc.einvoice_peppol_id);
+							frappe.msgprint({ title: __("Peppol"), message: html, indicator });
 						}),
 				__("E-Invoice")
 			);
